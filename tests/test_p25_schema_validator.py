@@ -8,10 +8,12 @@
 from __future__ import annotations
 
 import copy
+import json
 import os
 import sys
 
 import pytest
+from jsonschema import Draft7Validator
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
@@ -25,6 +27,63 @@ FIXTURES = os.path.join(ROOT, "tests", "fixtures", "p25")
 
 def _fixture(name: str) -> str:
     return os.path.join(FIXTURES, name + ".jsonl")
+
+
+@pytest.fixture(scope="module")
+def case_schema():
+    with open(
+        os.path.join(ROOT, "schemas", "calibration_case.schema.json"), encoding="utf-8"
+    ) as stream:
+        schema = json.load(stream)
+    Draft7Validator.check_schema(schema)
+    return Draft7Validator(schema)
+
+
+def test_schema_accepts_shipped_non_amendment_predicates(case_schema):
+    cases = load_cases(os.path.join(ROOT, "examples", "cases.jsonl"))
+    for case in cases:
+        case_schema.validate(case)
+
+
+@pytest.mark.parametrize(
+    "doc_type, predicate, accepted",
+    [
+        ("amending_act", "изменена", True),
+        ("amending_act", "дополнена", True),
+        ("amending_act", "введена", True),
+        ("amending_act", "изложена_в_новой_редакции", True),
+        ("amending_act", "признана_утратившей_силу", True),
+        ("amending_act", "исключена", True),
+        ("amending_act", "уточнена", True),
+        ("amending_act", "отсылает_к", False),
+        ("amending_act", "предоставляет_охрану", False),
+        ("amending_act", "влечёт_изменение", False),
+        ("amending_act", "требует_приведения_в_соответствие", False),
+        ("amending_act", "заменена", False),
+        ("amending_act", " дополнена ", False),
+        ("statute", "любой_предикат", True),
+        ("statute", " требует ", True),
+        ("statute", "\ufeff", True),
+        ("statute", "", False),
+        ("statute", " \t\r\n", False),
+        ("statute", "\u001c\u0085\u00a0", False),
+        ("statute", "\u1680\u2000\u2028\u2029\u202f\u205f\u3000", False),
+        ("amending-act", "отсылает_к", True),
+        ("amending_act ", "отсылает_к", True),
+    ],
+)
+def test_schema_predicate_rules_match_validate_case(
+    case_schema, doc_type, predicate, accepted
+):
+    (case,) = load_cases(_fixture("valid"))
+    case["source"]["doc_type"] = doc_type
+    case["expected"]["predicate"] = predicate
+    if accepted:
+        assert validate_case(case) is case
+    else:
+        with pytest.raises(CaseValidationError, match="predicate"):
+            validate_case(case)
+    assert case_schema.is_valid(case) is accepted
 
 
 def test_valid_case_accepted():

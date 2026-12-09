@@ -37,20 +37,9 @@
         "predicate": {
           "type": "string",
           "minLength": 1,
-          "description": "Для amending_act используется канонический тип изменения.",
-          "enum": [
-            "изменена",
-            "дополнена",
-            "введена",
-            "изложена_в_новой_редакции",
-            "признана_утратившей_силу",
-            "исключена",
-            "уточнена",
-            "предоставляет_охрану",
-            "отсылает_к",
-            "влечёт_изменение",
-            "требует_приведения_в_соответствие"
-          ]
+          "$comment": "Пробельные символы соответствуют Python str.strip().",
+          "pattern": "[^\\u0009-\\u000d\\u001c-\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]",
+          "description": "Для amending_act используется канонический тип изменения."
         },
         "subject": {"type": "string", "minLength": 1},
         "object": {"type": "string", "minLength": 1},
@@ -58,6 +47,36 @@
         "effective_to": {"type": ["string", "null"], "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"},
         "change_description": {"type": ["string", "null"], "maxLength": 2000},
         "confidence": {"type": "number", "minimum": 0.0, "maximum": 1.0}
+      }
+    }
+  },
+  "if": {
+    "required": ["source"],
+    "properties": {
+      "source": {
+        "required": ["doc_type"],
+        "properties": {
+          "doc_type": {"const": "amending_act"}
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "expected": {
+        "properties": {
+          "predicate": {
+            "enum": [
+              "изменена",
+              "дополнена",
+              "введена",
+              "изложена_в_новой_редакции",
+              "признана_утратившей_силу",
+              "исключена",
+              "уточнена"
+            ]
+          }
+        }
       }
     }
   }
